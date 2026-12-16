@@ -1,7 +1,10 @@
 <template>
-  <div class="h-full w-full" :class="{ 'rounded-xl bg-green-300': isFavorite }">
+  <div
+    class="h-full w-full"
+    :class="{ 'rounded-xl bg-amber-50 ring-2 ring-amber-300': isFavorite }"
+  >
     <!-- <div>{{ noteCoordinates }}</div> -->
-    <svg class="w-full h-full p-3" viewBox="0 0 100 100">
+    <svg class="w-full h-full p-3" viewBox="0 0 100 100" overflow="visible">
       <!-- String: -->
       <line
         v-for="string in strings"
@@ -10,7 +13,9 @@
         y2="100"
         :x1="10 + (string * 80) / (strings.length - 1)"
         :x2="10 + (string * 80) / (strings.length - 1)"
-        stroke="black"
+        :stroke="gridColor"
+        stroke-width="1"
+        stroke-linecap="round"
       />
 
       <!-- Fret: -->
@@ -21,13 +26,17 @@
         x2="90"
         :y1="(fret * 100) / (frets.length - 1)"
         :y2="(fret * 100) / (frets.length - 1)"
-        stroke="black"
+        :stroke="gridColor"
+        stroke-width="1"
+        stroke-linecap="round"
       />
 
       <circle
         v-for="(note, idx) in noteCoordsRender"
         :key="idx"
-        r="7"
+        r="6.5"
+        stroke="white"
+        stroke-width="1.5"
         :fill="getFill(note.index || 0)"
         :cx="10 + (note.string * 80) / (strings.length - 1)"
         :cy="
@@ -56,6 +65,13 @@
 <script lang="ts">
 import { NoteCoordinate } from "@/main";
 import { Options, Vue } from "vue-class-component";
+import {
+  DOT_COLOR,
+  GRID_COLOR,
+  INTERVAL_COLORS,
+  ROOT_COLOR,
+  THIRD_COLOR,
+} from "@/palette";
 
 /**
  * - So... do we want to detect the root, and the intervals? Or have the props provide that info?
@@ -91,16 +107,16 @@ export default class ChordVoicing extends Vue {
   isChromatic!: boolean;
   showThird!: boolean;
 
+  gridColor = GRID_COLOR;
+
   getFill(noteIndex: number) {
     if (this.isChromatic) {
-      return "hsl(" + (noteIndex * 330) / 12 + ", 90%, 50%)";
+      return INTERVAL_COLORS[((noteIndex % 12) + 12) % 12];
     }
 
-    if (this.showThird) {
-      return noteIndex === 0 ? "blue" : noteIndex === 3 ? "red" : "black";
-    }
-
-    return noteIndex === 0 ? "blue" : "black";
+    if (noteIndex === 0) return ROOT_COLOR;
+    if (this.showThird && noteIndex === 3) return THIRD_COLOR;
+    return DOT_COLOR;
   }
 
   get numFrets() {

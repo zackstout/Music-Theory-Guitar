@@ -16,10 +16,10 @@
           <td>
             <div class="flex space-x-1">
               <div
-                class="rounded bg-blue-200 w-8 h-8"
-                v-for="x in getNotes(chord.intervals)"
-                :key="x"
-                :class="{ 'bg-blue-600': x }"
+                class="rounded-md w-8 h-8"
+                v-for="(x, i) in getNotes(chord.intervals)"
+                :key="i"
+                :class="x ? 'bg-blue-600' : 'bg-stone-100'"
               ></div>
             </div>
           </td>
@@ -31,8 +31,13 @@
     <div class="flex flex-wrap">
       <div v-for="chord in allChordInfo" :key="chord.name">
         <div
-          class="cursor-pointer hover:bg-gray-100 p-2 m-2 rounded outline-black outline"
-          @click="selectChord(chord.intervals)"
+          class="cursor-pointer select-none px-3 py-1.5 m-1.5 rounded-lg border shadow-sm transition-colors"
+          :class="
+            selectedChord === chord.name
+              ? 'bg-stone-800 border-stone-800 text-white'
+              : 'bg-white border-stone-300 hover:bg-stone-100'
+          "
+          @click="selectChord(chord.intervals, chord.name)"
         >
           {{ chord.name }}
         </div>
@@ -41,7 +46,7 @@
 
       <div>
         <div
-          class="cursor-pointer hover:bg-gray-100 p-2 m-2 rounded outline-black outline"
+          class="cursor-pointer select-none px-3 py-1.5 m-1.5 rounded-lg border border-dashed border-stone-300 text-stone-500 hover:bg-stone-100"
           @click="clear"
         >
           Clear
@@ -65,89 +70,93 @@
     </div>
 
     <!-- Guitar neck visualization: -->
-    <svg class="w-full h-80 bg-gray-100" viewBox="0 0 800 100">
-      <!-- Strings: -->
-      <line
-        v-for="string in strings"
-        :key="string"
-        :x1="800 / this.frets.length"
-        x2="800"
-        :y1="(string * 100) / 6"
-        :y2="(string * 100) / 6"
-        stroke="black"
-      />
+    <div
+      data-shot="neck"
+      class="rounded-2xl bg-stone-50 border border-stone-200 shadow-sm px-6 py-4"
+    >
+      <svg class="w-full h-auto" :viewBox="`0 0 ${neck.width} ${neck.height}`">
+        <!-- Frets: -->
+        <line
+          v-for="fret in frets.slice(1)"
+          :key="'fret' + fret"
+          :x1="fretX(fret)"
+          :x2="fretX(fret)"
+          :y1="neck.top"
+          :y2="neck.top + 5 * neck.gap"
+          :stroke="gridColor"
+          stroke-width="1.2"
+        />
 
-      <!-- Frets: -->
-      <line
-        v-for="fret in frets"
-        :key="fret"
-        :x1="800 / this.frets.length + (fret * 800) / this.frets.length"
-        :x2="800 / this.frets.length + (fret * 800) / this.frets.length"
-        y1="0"
-        y2="100"
-        stroke="black"
-      />
+        <!-- Nut: -->
+        <rect
+          :x="fretX(0) - 2"
+          :y="neck.top - 1"
+          width="4"
+          :height="5 * neck.gap + 2"
+          rx="1"
+          :fill="nutColor"
+        />
 
-      <!-- Fret markers: -->
-      <text
-        :x="
-          -4 + 800 / 2 / this.frets.length + (marker * 800) / this.frets.length
-        "
-        class="text-[10px]"
-        :y="-20"
-        v-for="marker in fretMarkers"
-        :key="marker"
-        fill="black"
-      >
-        {{ marker }}
-      </text>
+        <!-- Strings (thicker toward low E): -->
+        <line
+          v-for="string in strings"
+          :key="'string' + string"
+          :x1="fretX(0)"
+          :x2="fretX(frets.length - 1)"
+          :y1="noteY(string)"
+          :y2="noteY(string)"
+          stroke="#78716c"
+          :stroke-width="0.5 + (5 - string) * 0.22"
+        />
 
-      <!-- Notes: -->
-      <circle
-        v-for="circle in allNoteCircles"
-        :key="circle.index"
-        :cx="800 / 26 + (circle.x * 800) / this.frets.length"
-        :cy="100 - 100 / 6 - (circle.y * 100) / 6"
-        r="7"
-        :stroke="
-          noteSelectionsFromNeck
-            .map((x) => x.originalIndex)
-            .includes(circle.index)
-            ? 'gold'
-            : 'black'
-        "
-        :stroke-width="
-          noteSelectionsFromNeck
-            .map((x) => x.originalIndex)
-            .includes(circle.index)
-            ? 3
-            : 1
-        "
-        class="cursor-pointer"
-        @click="toggleSelectFromNeck(circle)"
-        :fill="
-          noteSelections.includes(getNoteLabel(circle.index))
-            ? getFill(circle)
-            : 'transparent'
-        "
-      />
+        <!-- Fret numbers: -->
+        <text
+          v-for="marker in fretMarkers"
+          :key="'num' + marker"
+          :x="noteX(marker)"
+          :y="neck.top + 5 * neck.gap + 14"
+          text-anchor="middle"
+          class="text-[7px] font-semibold select-none"
+          fill="#a8a29e"
+        >
+          {{ marker }}
+        </text>
 
-      <text
-        v-for="circle in allNoteCircles"
-        :key="circle.index"
-        :x="800 / 26 + (circle.x * 800) / this.frets.length - 4"
-        :y="100 - 100 / 6 - (circle.y * 100) / 6 + 3.5"
-        class="text-[8px] font-bold cursor-pointer select-none"
-        @click="toggleSelectFromNeck(circle)"
-        :fill="
-          noteSelections.includes(getNoteLabel(circle.index))
-            ? 'white'
-            : 'black'
-        "
-      >
-        {{ getNoteLabel(circle.index) }}
-      </text>
-    </svg>
+        <!-- Notes: -->
+        <g
+          v-for="circle in allNoteCircles"
+          :key="circle.index"
+          class="cursor-pointer"
+          @click="toggleSelectFromNeck(circle)"
+        >
+          <circle
+            :cx="noteX(circle.x)"
+            :cy="noteY(circle.y)"
+            r="6.5"
+            :fill="isLit(circle) ? getFill(circle) : 'white'"
+            :stroke="
+              isPickedOnNeck(circle)
+                ? '#f5b301'
+                : isLit(circle)
+                ? 'white'
+                : '#d6d3d1'
+            "
+            :stroke-width="isPickedOnNeck(circle) ? 2.5 : 1"
+          />
+          <text
+            :x="noteX(circle.x)"
+            :y="noteY(circle.y)"
+            text-anchor="middle"
+            dominant-baseline="central"
+            class="select-none"
+            :class="isLit(circle) ? 'text-[6px] font-bold' : 'text-[5.5px] font-medium'"
+            :fill="isLit(circle) ? 'white' : '#a8a29e'"
+          >
+            {{ getNoteLabel(circle.index) }}
+          </text>
+        </g>
+      </svg>
+    </div>
 
     <!-- JSON output for selected neck notes: -->
     <div v-if="noteSelectionsFromNeck.length > 0">
@@ -167,12 +176,14 @@
         <div class="text-xl font-bold">{{ voicing[0] }}</div>
 
         <div class="mb-8 flex space-x-4">
-          <div class="h-32 w-32" v-for="(v, idx2) in voicing[1]" :key="idx2">
-            <ChordVoicing
-              :noteCoordinates="v"
-              :isFavorite="getFaveStatus(idx2, voicing[0])"
-            />
-          </div>
+          <template v-for="(v, idx2) in voicing[1]" :key="idx2">
+            <div class="h-32 w-32" v-if="v && v.length">
+              <ChordVoicing
+                :noteCoordinates="v"
+                :isFavorite="getFaveStatus(idx2, voicing[0])"
+              />
+            </div>
+          </template>
         </div>
       </div>
     </div>
@@ -201,6 +212,23 @@
         </li>
         <li>The bottom 2 rows have identical shapes.</li>
       </ul>
+    </div>
+
+    <div
+      data-shot="triad-legend"
+      class="flex justify-center space-x-6 text-sm text-stone-600"
+    >
+      <div
+        v-for="item in triadLegend"
+        :key="item.label"
+        class="flex items-center space-x-2"
+      >
+        <span
+          class="inline-block w-3.5 h-3.5 rounded-full"
+          :style="{ background: item.color }"
+        ></span>
+        <span>{{ item.label }}</span>
+      </div>
     </div>
 
     <table class="triads-table">
@@ -445,7 +473,7 @@
         <tr
           v-for="(voicing, voicingIdx) in jazzVoicings"
           :key="voicing"
-          :class="[voicingIdx % 2 ? 'bg-gray-200' : '']"
+          :class="[voicingIdx % 2 ? 'bg-stone-50' : '']"
         >
           <td class="font-bold">{{ voicing.label }}</td>
           <td>
@@ -725,6 +753,7 @@ import {
   uberChord,
   majorScales,
 } from "./data";
+import { GRID_COLOR, INTERVAL_COLORS, NOTE_RAINBOW, NUT_COLOR } from "./palette";
 
 interface NoteCircle {
   index: number;
@@ -801,15 +830,35 @@ export default class App extends Vue {
 
   noteSelectionsFromNeck: NoteCoordinate[] = [];
 
-  rainbow = [
-    "#f1442d",
-    "#f58f00",
-    "#f1c521",
-    "black",
-    "#3ab441",
-    "#1e6cd5",
-    "#5c239e",
-  ];
+  rainbow = NOTE_RAINBOW;
+  gridColor = GRID_COLOR;
+  nutColor = NUT_COLOR;
+
+  // Fretboard geometry (SVG units). Column 0 is the open string, left of the nut.
+  neck = { fretW: 52, top: 10, gap: 15, width: 790, height: 106 };
+
+  fretX(fret: number) {
+    return this.neck.fretW + fret * this.neck.fretW;
+  }
+
+  noteX(fret: number) {
+    return this.neck.fretW / 2 + fret * this.neck.fretW;
+  }
+
+  // string 0 is low E, drawn at the bottom
+  noteY(string: number) {
+    return this.neck.top + (5 - string) * this.neck.gap;
+  }
+
+  isLit(circle: NoteCircle) {
+    return this.noteSelections.includes(this.getNoteLabel(circle.index));
+  }
+
+  isPickedOnNeck(circle: NoteCircle) {
+    return this.noteSelectionsFromNeck.some(
+      (x) => x.originalIndex === circle.index
+    );
+  }
 
   // Ordering is tricky, because you want M7, 7, m7, but you also want 7 close to 13 and 9.
   // We also want to showcase the Maj7 -> 7 -> m7 -> m7b5 -> dim7, because that is lit.
@@ -917,6 +966,7 @@ export default class App extends Vue {
   }
 
   clear() {
+    this.selectedChord = "";
     this.noteSelections = [];
     this.noteSelectionsFromNeck = [];
   }
@@ -1065,7 +1115,16 @@ export default class App extends Vue {
     return this.allNotes[(stringIndexLookup[string] + fret) % 12];
   }
 
-  selectChord(intervals: number[]) {
+  selectedChord = "";
+
+  triadLegend = [
+    { label: "Root", color: INTERVAL_COLORS[0] },
+    { label: "3rd", color: INTERVAL_COLORS[4] },
+    { label: "5th", color: INTERVAL_COLORS[7] },
+  ];
+
+  selectChord(intervals: number[], name = "") {
+    this.selectedChord = name;
     const newSelections = ["A"];
 
     let idx = 0;
@@ -1126,10 +1185,18 @@ export default class App extends Vue {
   color: #2c3e50;
 }
 
+table {
+  border-collapse: collapse;
+}
+
 td,
 th {
-  border: 1px solid black;
+  border: 1px solid #e7e5e4;
   padding: 0.3rem 1rem;
+}
+
+th {
+  color: #57534e;
 }
 
 .triads-table td {

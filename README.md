@@ -1,39 +1,46 @@
 # Music Theory for Guitar
 
-I built this to help me visualize music theoretical relationships on the guitar, and to find new chord voicings. It helped me to learn a lot more about music theory than I knew before (which was close to nothing).
+A Vue app for seeing music theory on the guitar neck: where a chord's notes fall, how triads and scales are shaped on each string set, and how chords are built from intervals. I built it to learn theory and to find new chord voicings.
 
-## Screenshots
+## What's in it
 
-![guitar1](images/guitar1.png)
-![guitar2](images/guitar2.png)
-![guitar3](images/guitar3.png)
-![guitar4](images/guitar4.png)
-![guitar5](images/guitar5.png)
+### Chord explorer
 
-## Project setup
+Pick a chord type and a root. The chord tones light up on the fretboard, one color per note.
+
+![Chord explorer: A major 7th on the fretboard](images/interface.png)
+
+### Chord formulas
+
+Every chord type, shown as scale degrees, as the semitone steps between notes, and as a 12-note grid.
+
+![Chord formulas table](images/chord-formulas.png)
+
+### Triads
+
+Major triad shapes on each group of three strings, sorted by which string the root is on.
+
+![Triad shapes by string set](images/triads.png)
+
+### Pentatonic scales
+
+The five pentatonic positions. The top row marks the roots; the bottom row colors every scale degree.
+
+![Five pentatonic positions](images/pentatonics.png)
+
+### Diatonic arpeggios
+
+The seventh-chord arpeggio for each degree of the major scale. Moving the blue note gives the related chord from harmonic (H) or melodic (M) minor.
+
+![Diatonic seventh arpeggios](images/arpeggios.png)
+
+The app also has shell voicings, seventh-chord shapes and the modes of the major scale.
+
+## Running it
 
 ```
 yarn install
-```
-
-### Compiles and hot-reloads for development
-
-```
 yarn serve
 ```
 
-### Compiles and minifies for production
-
-```
-yarn build
-```
-
-### Lints and fixes files
-
-```
-yarn lint
-```
-
-### Customize configuration
-
-See [Configuration Reference](https://cli.vuejs.org/config/).
+`possibleChords.js` is a standalone script that lists every possible chord with a given number of notes. Set the note count in the `getAllChords(...)` call at the bottom, then run `node possibleChords.js`.
